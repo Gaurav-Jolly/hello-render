@@ -1,5 +1,6 @@
 from flask import Flask, jsonify
 import yfinance as yf
+from yfinance.exceptions import YFRateLimitError
 
 app = Flask(__name__)
 
@@ -9,7 +10,13 @@ def hello():
 
 @app.route("/stock/<ticker>")
 def stock(ticker):
-    info = yf.Ticker(ticker).info
+    try:
+        info = yf.Ticker(ticker).info
+    except YFRateLimitError:
+        return jsonify({"error": "rate limited by data provider, try again shortly"}), 503
+    except Exception:
+        return jsonify({"error": f"failed to fetch data for ticker '{ticker}'"}), 502
+
     if not info or info.get("regularMarketPrice") is None:
         return jsonify({"error": f"no data found for ticker '{ticker}'"}), 404
 
